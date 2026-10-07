@@ -995,8 +995,9 @@ Cursor2 boxcursor2 = {
 void
 iconinit(void)
 {
-	Rectangle r;
+	Rectangle r, r1;
 	Image *tmp;
+	int u;
 
 	if(tagcols[BACK] == nil){
 		/* Blue */
@@ -1025,6 +1026,7 @@ iconinit(void)
 		freeimage(button);
 		freeimage(modbutton);
 		freeimage(colbutton);
+		freeimage(zoomcolbutton);
 	}
 
 	button = allocimage(display, r, screen->chan, 0, DNofill);
@@ -1042,6 +1044,18 @@ iconinit(void)
 
 	r = button->r;
 	colbutton = allocimage(display, r, screen->chan, 0, DPurpleblue);
+	zoomcolbutton = allocimage(display, r, screen->chan, 0, DNofill);
+	draw(zoomcolbutton, r, tagcols[BACK], nil, r.min);
+	u = scalesize(display, 1);
+	r1 = r;
+	r1.max.y--;
+	border(zoomcolbutton, r1, u, tagcols[BORD], ZP);
+	/* 2 on, 6 off; scaled with the box */
+	tmp = allocimage(display, Rect(0,0,4*u,2*u), GREY1, 1, DWhite);
+	draw(tmp, Rect(0,0,u,u), display->black, nil, ZP);
+	draw(tmp, Rect(2*u,u,3*u,2*u), display->black, nil, ZP);
+	draw(zoomcolbutton, insetrect(r1, u), tagcols[BORD], tmp, ZP);
+	freeimage(tmp);
 
 	but2col = allocimage(display, r, screen->chan, 1, 0xAA0000FF);
 	but3col = allocimage(display, r, screen->chan, 1, 0x006600FF);
