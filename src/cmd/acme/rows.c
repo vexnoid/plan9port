@@ -352,6 +352,7 @@ rowdump1(Row *row, Biobuf *b)
 	Column *c;
 	Window *w;
 	Text *t;
+	Rectangle wr;
 
 	buf = fbufalloc();
 	r = fbufalloc();
@@ -396,6 +397,7 @@ rowdump1(Row *row, Biobuf *b)
 			wincommit(w, &w->tag);
 			wincommit(w, &w->body);
 			t = &w->body;
+			wr = c->zoomw==w? w->zoomr : w->r;
 			fontfmt = "%s";
 			fontnamelo = "";
 			fontnamehi = nil;
@@ -416,7 +418,7 @@ rowdump1(Row *row, Biobuf *b)
 				primary = FALSE;
 				Bprint(b, "x%11d %11d %11d %11d %11.7f %11d %s\n", i, t->file->dumpid,
 					w->body.q0, w->body.q1,
-					100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+					100.0*(wr.min.y-c->r.min.y)/Dy(c->r),
 					(int)w->body.org,
 					fontname);
 			}else{
@@ -428,13 +430,13 @@ rowdump1(Row *row, Biobuf *b)
 					Bprint(b, "%c%11d %11d %11d %11d %11.7f %11d %s\n",
 						t->file->dumpstr? 'e' : 'f', i, w->id,
 						w->body.q0, w->body.q1,
-						100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+						100.0*(wr.min.y-c->r.min.y)/Dy(c->r),
 						(int)w->body.org, fontname);
 				else
 					Bprint(b, "%c%11d %11d %11d %11d %11.7f %11d %11d %s\n",
 						t->file->dumpstr? 'E' : 'F', i, w->id,
 						w->body.q0, w->body.q1,
-						100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+						100.0*(wr.min.y-c->r.min.y)/Dy(c->r),
 						w->body.file->b.nc, (int)w->body.org, fontname);
 			}
 			free(fontname);
