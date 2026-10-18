@@ -138,10 +138,34 @@ textscroll(Text *t)
 		readmouse(mousectl);
 }
 
+static void
+textscrollback(Text *t, int dy)
+{
+	uint q, org;
+	int n, over;
+
+	n = dy/t->fr.font->height;	/* never too few rows */
+	q = t->org;
+	textsetorigin(t, textbacknl(t, q, n), TRUE);
+	for(;;){	/* drop rows until the old top is no lower than dy */
+		over = Dy(t->fr.r) - dy;
+		if(q-t->org <= t->fr.nchars)
+			over = frptofchar(&t->fr, q-t->org).y - t->fr.r.min.y - dy;
+		if(over <= 0)
+			break;
+		n = frlineofy(&t->fr, t->fr.r.min.y+over-1) + 1;
+		org = t->org + frcharofpt(&t->fr, Pt(t->fr.r.min.x, fryofline(&t->fr, n)));
+		if(org <= t->org || org >= q){	/* but move at least one row */
+			textsetorigin(t, textbacknl(t, q, 1), TRUE);
+			break;
+		}
+		textsetorigin(t, org, TRUE);
+	}
+}
+
 void
 textscroll4(Text *t, int up)
 {
-	uint p0;
 	Rectangle s;
 	int my;
 
@@ -152,8 +176,7 @@ textscroll4(Text *t, int up)
 	if(my >= s.max.y)
 		my = s.max.y;
 	if(up)
-		p0 = textbacknl(t, t->org, (my-s.min.y)/t->fr.font->height);
+		textscrollback(t, my-s.min.y);
 	else
-		p0 = t->org+frcharofpt(&t->fr, Pt(s.max.x, my));
-	textsetorigin(t, p0, TRUE);
+		textsetorigin(t, t->org+frcharofpt(&t->fr, Pt(s.max.x, my)), TRUE);
 }

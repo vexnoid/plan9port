@@ -448,6 +448,107 @@ that argument and, in
 that origin.
 A message cut off at the end of a write is held until the next write completes it.
 .TP
+.B markup
+The
+.B markup
+file holds the markup of the window body, which an external program
+can set to implement syntax highlighting, colored diffs, and the like.
+Text written to
+.B markup
+is a sequence of newline-terminated commands, any number per write.
+Each names a range of the body by the character (not byte) offsets
+.I q0
+and
+.I q1
+of its ends:
+.IP
+.EX
+fg q0 q1 rrggbb|none
+bg q0 q1 rrggbb|none
+font q0 q1 fontname|none
+baseline q0 q1 over|under|none
+rule q0 q1 over|through|under rrggbb|none
+rule q0 q1 none
+.EE
+.IP
+.B Fg
+and
+.B bg
+set the text and background colors of the range, given as six hexadecimal digits of red, green and blue.
+.B Font
+sets the font of the range to the font file
+.IR fontname ,
+named as in the
+.B Font
+command of
+.MR acme 1 .
+.B Baseline
+.B over
+raises the text of the range and
+.B under
+lowers it, by a fixed part of the height of the window's font.
+With a smaller
+.BR font ,
+these make superscripts and subscripts.
+.B Rule
+draws a horizontal rule one pixel thick, in a color given as for
+.BR fg ,
+.B over
+the text of the range,
+.B through
+it or
+.B under
+it.
+The three are independent, each in a color of its own.
+In each case
+.B none
+as the last argument removes the setting from the range,
+leaving the color, font or baseline of the window, or no rule.
+.B Rule
+.I q0 q1
+.B none
+removes all three rules.
+An offset past the end of the body is taken to be the end;
+.I q0
+must not be greater than
+.IR q1 ,
+and an empty range has no effect.
+A command changes only what it names:
+where the range differs in other attributes, it goes on differing.
+.IP
+Reading
+.B markup
+returns the markup now in effect, one range per line, in the syntax above.
+Each color, font, baseline and rule appears on a line of its own, in no particular order,
+and whatever is
+.B none
+is left out.
+.IP
+The markup belongs to the text of the file, not to a window.
+It is shared by every window on the file (see
+.B Zerox
+in
+.MR acme 1 ),
+is unaffected by scrolling, and moves with the text it marks as the text is inserted
+and deleted, including by undo and redo.
+Inserted text takes the markup, if any, of the character before it,
+so typing at the end of a marked range extends it,
+but typing at its start does not.
+All markup is discarded when the body is reset, as by
+.BR Get ,
+and when the file is closed.
+.IP
+A font may be any height, and text may be raised or lowered;
+a line grows to fit what is on it.
+Because that can change how much text fits,
+the window is refilled after a font or baseline is set.
+.IP
+Commands are carried out in order.
+A write stops at the first command in error and returns an error;
+commands before it remain in effect.
+Text typed into the body but not yet committed to the file is committed
+before each read or write, so the offsets agree with those of the other files.
+.TP
 .B tag
 holds contents of the window tag.  It may be read at any byte offset.
 Text written to
