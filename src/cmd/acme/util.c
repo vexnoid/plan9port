@@ -448,6 +448,12 @@ erealloc(void *p, uint n)
 	return p;
 }
 
+static int
+emptylines(Window *w)	/* how many lines of the body the text leaves empty */
+{
+	return w->body.fr.maxlines-frtextlines(&w->body.fr);
+}
+
 /*
  * Heuristic city.
  */
@@ -482,14 +488,14 @@ makenewwindow(Text *t)
 		/* use >= to choose one near bottom of screen */
 		if(w->body.fr.maxlines >= bigw->body.fr.maxlines)
 			bigw = w;
-		if(w->body.fr.maxlines-w->body.fr.nlines >= emptyw->body.fr.maxlines-emptyw->body.fr.nlines)
+		if(emptylines(w) >= emptylines(emptyw))
 			emptyw = w;
 	}
 	emptyb = &emptyw->body;
-	el = emptyb->fr.maxlines-emptyb->fr.nlines;
+	el = emptylines(emptyw);
 	/* if empty space is big, use it */
 	if(el>15 || (el>3 && el>(bigw->body.fr.maxlines-1)/2))
-		y = emptyb->fr.r.min.y+emptyb->fr.nlines*font->height;
+		y = fryofline(&emptyb->fr, emptyb->fr.nlines);
 	else{
 		/* if this window is in column and isn't much smaller, split it */
 		if(t->col==c && Dy(t->w->r)>2*Dy(bigw->r)/3)

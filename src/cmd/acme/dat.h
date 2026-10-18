@@ -18,6 +18,7 @@ enum
 	QWeditout,
 	QWerrors,
 	QWevent,
+	QWmarkup,
 	QWrdsel,
 	QWwrsel,
 	QWtag,
@@ -44,6 +45,8 @@ typedef	struct	Disk Disk;
 typedef	struct	Expand Expand;
 typedef	struct	Fid Fid;
 typedef	struct	File File;
+typedef	struct	Span Span;
+typedef	struct	Spans Spans;
 typedef	struct	Elog Elog;
 typedef	struct	Mntdir Mntdir;
 typedef	struct	Range Range;
@@ -125,6 +128,20 @@ void	elogdelete(File*, int, int);
 void	elogreplace(File*, int, int, Rune*, int);
 void	elogapply(File*);
 
+struct Span
+{
+	uint		q0;
+	uint		q1;
+	void		*v;	/* Frmarkup* or Image* */
+	Span		*next;
+};
+
+struct Spans	/* sorted and disjoint */
+{
+	Span		*head;
+	Span		*cur;	/* the last span passed, where in-order access resumes */
+};
+
 struct File
 {
 	Buffer	b;			/* the data */
@@ -149,6 +166,8 @@ struct File
 	int		dumpid;	/* used in dumping zeroxed windows */
 	char		*dumpstr;
 	char		*dumpdir;
+	Spans	fgspans;	/* v is Frmarkup* */
+	Spans	bgspans;	/* v is Image* */
 };
 File*		fileaddtext(File*, Text*);
 void		fileclose(File*);
@@ -442,6 +461,8 @@ void		xfidwrite(Xfid*);
 void		xfidctlwrite(Xfid*, Window*);
 void		xfideventread(Xfid*, Window*);
 void		xfideventwrite(Xfid*, Window*);
+void		xfidmarkupwrite(Xfid*, Window*);
+void		xfidmarkupread(Xfid*, Window*);
 void		xfidindexread(Xfid*);
 void		xfidutfread(Xfid*, Text*, uint, int);
 int		xfidruneread(Xfid*, Text*, uint, uint);

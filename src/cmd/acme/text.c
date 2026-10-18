@@ -19,6 +19,27 @@ static Rune Ldot[] = { '.', 0 };
 
 static int	dirlayout(Text*, Dirlist**, int, int*);
 
+static void
+loadmarkup(Text *t, Rune *rp, uint n, ulong framepos, uint filepos)
+{
+	File *f;
+	uint p, e, next, nextfg, nextbg;
+	Frmarkup *fg;
+	Image *bg;
+
+	f = t->file;
+	p = filepos;
+	e = filepos+n;
+	while(p < e){
+		fg = filemarkupfgat(f, p, &nextfg);
+		bg = filemarkupbgat(f, p, &nextbg);
+		next = min(min(nextfg, nextbg), e);
+		frinsert(&t->fr, rp+(p-filepos), rp+(next-filepos),
+			framepos+(p-filepos), fg, bg);
+		p = next;
+	}
+}
+
 enum
 {
 	TABDIR = 3	/* width of tabs in directory windows */
@@ -311,7 +332,7 @@ textload(Text *t, uint q0, char *file, int setqid)
 		if(q < t->org)
 			t->org += n;
 		else if(q <= t->org+t->fr.nchars)
-			frinsert(&t->fr, rp, rp+n, q-t->org, nil, nil);
+			loadmarkup(t, rp, n, q-t->org, q);
 		if(t->fr.lastlinefull)
 			break;
 	}
@@ -386,6 +407,8 @@ textinsert(Text *t, uint q0, Rune *r, uint n, int tofile)
 {
 	int c, i;
 	Text *u;
+	Frmarkup *fg;
+	Image *bg;
 
 	if(tofile && t->ncache != 0)
 		error("text.insert");
@@ -420,8 +443,15 @@ textinsert(Text *t, uint q0, Rune *r, uint n, int tofile)
 		t->q0 += n;
 	if(q0 < t->org)
 		t->org += n;
-	else if(q0 <= t->org+t->fr.nchars)
-		frinsert(&t->fr, r, r+n, q0-t->org, nil, nil);
+	else if(q0 <= t->org+t->fr.nchars){
+		if(t->ncache == 0)
+			loadmarkup(t, r, n, q0-t->org, q0);
+		else{
+			/* typed text isn't in the file yet; mark it as the commit will */
+			filemarkupinherit(t->file, t->cq0, &fg, &bg);
+			frinsert(&t->fr, r, r+n, q0-t->org, fg, bg);
+		}
+	}
 	if(t->w){
 		c = 'i';
 		if(t->what == Body)
@@ -470,7 +500,7 @@ textfill(Text *t)
 					break;
 			}
 		}
-		frinsert(&t->fr, rp, rp+i, t->fr.nchars, nil, nil);
+		loadmarkup(t, rp, i, t->fr.nchars, t->org+t->fr.nchars);
 	}while(t->fr.lastlinefull == FALSE);
 	fbuffree(rp);
 }
@@ -884,15 +914,16 @@ texttype(Text *t, Rune r)
 		 */
 		if(u->what==Body && u->ncache == 0)
 			winsettag(t->w);
-		textinsert(u, t->q0, rp, nr, FALSE);
-		if(u != t)
-			textsetselect(u, u->q0, u->q1);
 		if(u->ncache+nr > u->ncachealloc){
 			u->ncachealloc += 10 + nr;
 			u->cache = runerealloc(u->cache, u->ncachealloc);
 		}
 		runemove(u->cache+u->ncache, rp, nr);
 		u->ncache += nr;
+		/* ncache != 0 tells textinsert the text is not in the file */
+		textinsert(u, t->q0, rp, nr, FALSE);
+		if(u != t)
+			textsetselect(u, u->q0, u->q1);
 	}
 	if(rp != &r)
 		free(rp);
@@ -962,7 +993,7 @@ textframescroll(Text *t, int dl)
 	}else{
 		if(t->org+t->fr.nchars == t->file->b.nc)
 			return;
-		q0 = t->org+frcharofpt(&t->fr, Pt(t->fr.r.min.x, t->fr.r.min.y+dl*t->fr.font->height));
+		q0 = t->org+frcharofpt(&t->fr, Pt(t->fr.r.min.x, fryofline(&t->fr, dl)));
 		if(selectq > t->org+t->fr.p1)
 			textsetselect(t, t->org+t->fr.p1, selectq);
 		else
@@ -1109,7 +1140,7 @@ textshow(Text *t, uint q0, uint q1, int doselect)
 			tsd = TRUE;
 		else if(q0==qe && qe==nc){
 			if(textreadc(t, nc-1) == '\n'){
-				if(t->fr.nlines<t->fr.maxlines)
+				if(fryofline(&t->fr, t->fr.nlines)+t->fr.font->height <= t->fr.r.max.y)
 					tsd = TRUE;
 			}else
 				tsd = TRUE;
@@ -1476,13 +1507,23 @@ enum
 	Maxback = 4*1024	/* longest line textbacknl lays out */
 };
 
+static int
+rowstep(Text *t, int *x, uint q, Frmarkup **fg, uint *next)
+{
+	if(q >= *next)
+		*fg = filemarkupfgat(t->file, q, next);
+	return frrunestep(&t->fr, x, textreadc(t, q), *fg);
+}
+
 uint
 textbacknl(Text *t, uint p, uint n)
 {
-	uint q, q0, lim, nc, i, k;
+	uint q, q0, lim, nc, i, k, next;
 	int x;
+	Frmarkup *fg;
 
 	nc = t->file->b.nc+t->ncache;
+	fg = nil;
 	/* lay the line out forward from its start, as the frame would */
 	for(;;){
 		lim = p>Maxback? p-Maxback : 0;
@@ -1491,8 +1532,9 @@ textbacknl(Text *t, uint p, uint n)
 			q0--;
 		k = 0;	/* rows from q0 to p */
 		x = t->fr.r.min.x;
+		next = 0;
 		for(q=q0; q<=p && q<nc; q++)
-			k += frrunestep(&t->fr, &x, textreadc(t, q), nil);
+			k += rowstep(t, &x, q, &fg, &next);
 		if(n <= k)
 			break;
 		if(q0 <= lim)	/* start of file, or too far back */
@@ -1502,8 +1544,9 @@ textbacknl(Text *t, uint p, uint n)
 	}
 	i = k-n;
 	x = t->fr.r.min.x;
+	next = 0;
 	for(q=q0; i>0; q++)
-		if(frrunestep(&t->fr, &x, textreadc(t, q), nil) && --i==0)
+		if(rowstep(t, &x, q, &fg, &next) && --i==0)
 			return q;
 	return q0;
 }
@@ -1536,7 +1579,7 @@ textsetorigin(Text *t, uint org, int exact)
 		n = t->org - org;
 		r = runemalloc(n);
 		bufread(&t->file->b, org, r, n);
-		frinsert(&t->fr, r, r+n, 0, nil, nil);
+		loadmarkup(t, r, n, 0, org);
 		free(r);
 	}else
 		frdelete(&t->fr, 0, t->fr.nchars);
@@ -1561,4 +1604,5 @@ textreset(Text *t)
 	t->q1 = 0;
 	filereset(t->file);
 	bufreset(&t->file->b);
+	filemarkupfree(t->file);
 }

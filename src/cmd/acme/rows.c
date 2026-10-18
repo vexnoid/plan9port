@@ -871,7 +871,7 @@ rowload(Row *row, char *file, int initing)
 		}
 		if(tq0 <= tq1 && tq1 <= w->tag.file->b.nc)
 			textsetselect(&w->tag, tq0, tq1);
-		w->maxlines = min(w->body.fr.nlines, max(w->maxlines, w->body.fr.maxlines));
+		w->maxlines = min(frtextlines(&w->body.fr), max(w->maxlines, w->body.fr.maxlines));
 		xfidlog(w, "new");
 		if(iseventwin){
 			l = rdline(b, &line);	/* directory */
