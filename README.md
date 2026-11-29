@@ -1,50 +1,47 @@
-This is a port of many Plan 9 libraries and programs to Unix.
+# plan9fork
 
-Installation
-------------
+A fork of [plan9port](https://github.com/9fans/plan9port), a port of
+many Plan 9 libraries and programs to Unix. Most changes are in acme
+and the programs around it.
 
-To install, run ./INSTALL.  It builds mk and then uses mk to
-run the rest of the installation.
+## Installation
 
-For more details, see install(1), at install.txt in this directory
-and at https://9fans.github.io/plan9port/man/man1/install.html.
+Run `./INSTALL`; see `install.txt` or install(1) for details. After a
+successful install, `9 man 1 intro` lists the man pages for new
+features and differences from Plan 9.
 
-Documentation
--------------
+acme now needs a mouse with a scroll wheel and side buttons.
 
-See https://9fans.github.io/plan9port/man/ for more documentation.
-(Documentation is also in this tree, but you need to run
-a successful install first.  After that, "9 man 1 intro".)
+## What differs from upstream
 
-Intro(1) contains a list of man pages that describe new features
-or differences from Plan 9.
+**Markup.** Each acme window has a `markup` file through which a
+client sets fonts and colors on ranges of the body, raises or lowers
+text, and draws lines over, through or under it, for syntax
+highlighting, colored diffs and the like. Fonts may be any height. The
+markup is kept on the file, so it follows the text through edits and
+undo. See acme(4) and frame(3).
 
-Helping out
------------
+**Input.** Undo and redo are on the side mouse buttons. Scrolling is
+only on the scroll bar, where the wheel replaces buttons 1 and 3, and
+the wheel over a layout box expands or shrinks the tag. Buttons 2 and
+3 chord to pass the snarf buffer as an argument. Reverse search, the
+Up, Down, Page Up, Page Down, Home and End keys, and button remapping
+with Ctrl and Alt are gone.
 
-If you'd like to help out, great!
+**Tags.** Tags are plain text with their own undo, and acme no longer
+rewrites their commands. Selections in them survive Get, Dump and
+Load. Windows can be marked scratch.
 
-If you port this code to other architectures, please share your changes
-so others can benefit.
+**Dump.** Dumps now keep scroll position, tag selections and event
+windows with their content and zeroxes. The default file is `adump`.
 
-Git
----
+**Events.** Event text is never cut off at 256 characters, a chorded
+argument can be written back to acme, and clients can answer events
+while mouse buttons are still held.
 
-You can use Git to keep your local copy up-to-date as we make
-changes and fix bugs.  See the git(1) man page here ("9 man git")
-for details on using Git.
+**Commands.** Added Pack, and Get on files. Snarf is now Copy. Removed
+Undo, Redo, Local, ID, Abort, Send (win does it), URL and include
+handling, acme `-b`, `-D` and `-r`, acme's Mail, and netfiles.
 
-Status
-------
-[![Github Actions Build Status](https://github.com/9fans/plan9port/actions/workflows/actions.yaml/badge.svg)](https://github.com/9fans/plan9port/actions/workflows/actions.yaml)
-[![Coverity Scan Build Status](https://scan.coverity.com/projects/plan-9-from-user-space/badge.svg)](https://scan.coverity.com/projects/plan-9-from-user-space)
-
-
-Contact
--------
-
-* Mailing list: https://groups.google.com/group/plan9port-dev
-* Issue tracker: https://github.com/9fans/plan9port/issues
-* Submitting changes: https://github.com/9fans/plan9port/pulls
-
-* Russ Cox <rsc@swtch.com>
+There are also many smaller fixes to acme, devdraw, Edit addresses,
+win, sed, ls and libframe; see `git log`.
