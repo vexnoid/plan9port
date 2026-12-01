@@ -8,6 +8,7 @@ AUTOLIB(frame)
 
 typedef struct Frbox Frbox;
 typedef struct Frame Frame;
+typedef struct Frmarkup Frmarkup;
 
 enum{
 	BACK,
@@ -18,7 +19,22 @@ enum{
 	NCOL
 };
 
+enum{	/* rules across the text, from top to bottom */
+	FROVER,
+	FRTHROUGH,
+	FRUNDER,
+	FRNRULE
+};
+
 #define	FRTICKW	3
+struct Frmarkup
+{
+	Font	*font;	/* nil ==> frame's font */
+	Image	*col;	/* nil ==> frame's color */
+	Image	*rule[FRNRULE];	/* colors; nil ==> no rule */
+	int	baseline;	/* raised by this percent of frame's font height */
+};
+
 struct Frbox
 {
 	long		wid;		/* in pixels */
@@ -26,7 +42,11 @@ struct Frbox
 	uchar	*ptr;
 	short	bc;	/* break char */
 	short	minwid;
+	Frmarkup	*fg;	/* nil ==> frame's font and color */
+	Image	*bg;	/* nil ==> frame's color */
 	Point	pt;		/* where it is, as of the last _frlayout */
+	int		lineasc;	/* ascent and height of its line, likewise */
+	int		lineht;
 };
 
 struct Frame
@@ -58,9 +78,14 @@ struct Frame
 
 ulong	frcharofpt(Frame*, Point);
 Point	frptofchar(Frame*, ulong);
-int	frrunestep(Frame*, Point*, Rune);
+int	fryofline(Frame*, int);
+int	frlineofy(Frame*, int);
+int	frtextlines(Frame*);
+int	frrunestep(Frame*, int*, Rune, Frmarkup*);
 int	frdelete(Frame*, ulong, ulong);
-void	frinsert(Frame*, Rune*, Rune*, ulong);
+void	frinsert(Frame*, Rune*, Rune*, ulong, Frmarkup*, Image*);
+void	frmarkupfg(Frame*, ulong, ulong, Frmarkup*);
+void	frmarkupbg(Frame*, ulong, ulong, Image*);
 void	frselect(Frame*, Mousectl*);
 void	frdrawsel(Frame*, Point, ulong, ulong, int);
 Point	frdrawsel0(Frame*, Point, ulong, ulong, Image*, Image*);
@@ -90,9 +115,13 @@ void	_fraddbox(Frame*, int, int);
 int	_frstrlen(Frame*, int);
 void	frtick(Frame*, Point, int);
 void	frinittick(Frame*);
+void	_frtickalloc(Frame*, int);
 
 #define	NRUNE(b)	((b)->nrune<0? 1 : (b)->nrune)
 #define	NBYTE(b)	strlen((char*)(b)->ptr)
+#define	FGFONT(f,fg)	(((fg)!=nil && (fg)->font!=nil)? (fg)->font : (f)->font)
+#define	BOXFONT(f,b)	FGFONT(f, (b)->fg)
+#define	BOXRAISE(f,b)	((b)->fg==nil? 0 : (b)->fg->baseline*(f)->font->height/100)
 #if defined(__cplusplus)
 }
 #endif

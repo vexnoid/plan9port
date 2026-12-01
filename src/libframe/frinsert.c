@@ -10,13 +10,15 @@ static Frame		frame;
 
 static
 void
-bxscan(Frame *f, Rune *sp, Rune *ep)
+bxscan(Frame *f, Rune *sp, Rune *ep, Frmarkup *fg, Image *bg)
 {
 	int w, c, nb, delta, nl, nr, rw;
 	Frbox *b;
 	char *s, tmp[TMPSIZE+3];	/* +3 for rune overflow */
 	uchar *p;
+	Font *bfont;
 
+	bfont = FGFONT(f, fg);
 	frame.r = f->r;
 	frame.b = f->b;
 	frame.font = f->font;
@@ -37,7 +39,7 @@ bxscan(Frame *f, Rune *sp, Rune *ep)
 		if(c=='\t' || c=='\n'){
 			b->bc = c;
 			b->wid = 5000;
-			b->minwid = (c=='\n')? 0 : stringwidth(frame.font, " ");
+			b->minwid = (c=='\n')? 0 : stringwidth(bfont, " ");
 			b->nrune = -1;
 			if(c=='\n')
 				nl++;
@@ -54,7 +56,7 @@ bxscan(Frame *f, Rune *sp, Rune *ep)
 				rw = runetochar(s, sp);
 				if(s+rw >= tmp+TMPSIZE)
 					break;
-				w += runestringnwidth(frame.font, sp, 1);
+				w += runestringnwidth(bfont, sp, 1);
 				sp++;
 				s += rw;
 				nr++;
@@ -68,11 +70,13 @@ bxscan(Frame *f, Rune *sp, Rune *ep)
 			b->nrune = nr;
 			frame.nchars += nr;
 		}
+		b->fg = fg;
+		b->bg = bg;
 	}
 }
 
 void
-frinsert(Frame *f, Rune *sp, Rune *ep, ulong p0)
+frinsert(Frame *f, Rune *sp, Rune *ep, ulong p0, Frmarkup *fg, Image *bg)
 {
 	int n, n0;
 	ulong nc;
@@ -82,7 +86,7 @@ frinsert(Frame *f, Rune *sp, Rune *ep, ulong p0)
 	if(f->p0 == f->p1)
 		frtick(f, frptofchar(f, f->p0), 0);
 	n0 = _frfindbox(f, 0, 0, p0);
-	bxscan(f, sp, ep);
+	bxscan(f, sp, ep, fg, bg);
 	nc = f->nchars;
 	if(frame.nchars < ep-sp){
 		/* the new text fills the frame, so the old text after it can't stay */

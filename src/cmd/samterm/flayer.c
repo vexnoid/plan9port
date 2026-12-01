@@ -227,7 +227,7 @@ void
 flinsert(Flayer *l, Rune *sp, Rune *ep, long p0)
 {
 	if(flprepare(l)){
-		frinsert(&l->f, sp, ep, p0-l->origin);
+		frinsert(&l->f, sp, ep, p0-l->origin, nil, nil);
 		scrdraw(l, scrtotal(l));
 		if(l->visible==Some)
 			flrefresh(l, l->entire, 0);
@@ -428,7 +428,7 @@ flprepare(Flayer *l)
 		frinit(f, f->entire, f->font, f->b, 0);
 		f->maxtab = maxtab*stringwidth(f->font, "0");
 		r = (*l->textfn)(l, n, &n);
-		frinsert(f, r, r+n, (ulong)0);
+		frinsert(f, r, r+n, (ulong)0, nil, nil);
 		frdrawsel(f, frptofchar(f, f->p0), f->p0, f->p1, 0);
 		flfp0p1(l, &f->p0, &f->p1, &ticked);
 		if(f->p0 != f->p1 || ticked)
