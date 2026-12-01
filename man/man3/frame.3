@@ -1,6 +1,6 @@
 .TH FRAME 3
 .SH NAME
-frinit, frsetrects, frinittick, frsetmargins, frclear, frcharofpt, frptofchar, frrunestep, frinsert, frdelete, frselect, frtick, frselectpaint, frdrawsel, frdrawsel0, frgetmouse \- frames of text
+frinit, frsetrects, frinittick, frsetmargins, frclear, frcharofpt, frptofchar, frrunestep, frinsert, frdelete, frselect, frtick, frdrawsel, frdrawsel0, frgetmouse \- frames of text
 .SH SYNOPSIS
 .nf
 .B
@@ -51,9 +51,6 @@ void  frselect(Frame *f, Mousectl *m)
 .PP
 .B
 void  frtick(Frame *f, Point pt, int up)
-.PP
-.B
-void  frselectpaint(Frame *f, Point p0, Point p1, Image *col)
 .PP
 .B
 void  frdrawsel(Frame *f, Point pt0, ulong p0, ulong p1,
@@ -415,14 +412,6 @@ and text color,
 .IR text .
 It assumes that the tick is being handled (removed beforehand, replaced afterwards, as required)
 by its caller.
-.I Frselectpaint
-uses a solid color,
-.IR col ,
-to paint a region of the frame defined by the
-.B Points
-.I p0
-and
-.IR p1 .
 .SH SOURCE
 .B \*9/src/libframe
 .SH SEE ALSO

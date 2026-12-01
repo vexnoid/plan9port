@@ -4,20 +4,6 @@
 #include <mouse.h>
 #include <frame.h>
 
-void
-_frdrawtext(Frame *f, Point pt, Image *text, Image *back)
-{
-	Frbox *b;
-	int nb;
-
-	for(nb=0,b=f->box; nb<f->nbox; nb++, b++){
-		_frcklinewrap(f, &pt, b);
-		if(!f->noredraw && b->nrune >= 0)
-			_string(f->b, pt, text, ZP, f->font, (char*)b->ptr, nil, 1<<24, f->r, back, ZP, SoverD);
-		pt.x += b->wid;
-	}
-}
-
 static int
 nbytes(char *s0, int nr)
 {
@@ -301,6 +287,34 @@ _frdraw(Frame *f, Point pt)
 		}
 	}
 	return pt;
+}
+
+void
+_frreflow(Frame *f, ulong p)
+{
+	Point pt;
+	Rectangle r;
+
+	/* rewrap, dropping what the bottom pushes off, and merge boxes */
+	_frdraw(f, f->r.min);
+	_frclean(f, f->r.min, 0, f->nbox);
+	if(f->p0 > f->nchars)
+		f->p0 = f->nchars;
+	if(f->p1 > f->nchars)
+		f->p1 = f->nchars;
+	pt = frptofchar(f, f->nchars);
+	f->nlines = (pt.y-f->r.min.y)/f->font->height+(pt.x>f->r.min.x);
+	if(f->noredraw)
+		return;
+	/* lines above the one holding the char before p keep their place */
+	if(p > f->nchars)
+		p = f->nchars;
+	pt = frptofchar(f, p>0? p-1 : 0);
+	r = f->r;
+	r.min.y = pt.y;
+	draw(f->b, r, f->cols[BACK], nil, ZP);
+	_frrepaint(f, frcharofpt(f, Pt(f->r.min.x, pt.y)), f->nchars);
+	_frfixmargin(f);
 }
 
 int

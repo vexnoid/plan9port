@@ -39,19 +39,6 @@ frptofchar(Frame *f, ulong p)
 	return _frptofcharptb(f, p, f->r.min, 0);
 }
 
-Point
-_frptofcharnb(Frame *f, ulong p, int nb)	/* doesn't do final _fradvance to next line */
-{
-	Point pt;
-	int nbox;
-
-	nbox = f->nbox;
-	f->nbox = nb;
-	pt = _frptofcharptb(f, p, f->r.min, 0);
-	f->nbox = nbox;
-	return pt;
-}
-
 static
 Point
 _frgrid(Frame *f, Point p)
