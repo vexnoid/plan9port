@@ -311,7 +311,7 @@ textload(Text *t, uint q0, char *file, int setqid)
 		if(q < t->org)
 			t->org += n;
 		else if(q <= t->org+t->fr.nchars)
-			frinsert(&t->fr, rp, rp+n, q-t->org);
+			frinsert(&t->fr, rp, rp+n, q-t->org, nil, nil);
 		if(t->fr.lastlinefull)
 			break;
 	}
@@ -421,7 +421,7 @@ textinsert(Text *t, uint q0, Rune *r, uint n, int tofile)
 	if(q0 < t->org)
 		t->org += n;
 	else if(q0 <= t->org+t->fr.nchars)
-		frinsert(&t->fr, r, r+n, q0-t->org);
+		frinsert(&t->fr, r, r+n, q0-t->org, nil, nil);
 	if(t->w){
 		c = 'i';
 		if(t->what == Body)
@@ -470,7 +470,7 @@ textfill(Text *t)
 					break;
 			}
 		}
-		frinsert(&t->fr, rp, rp+i, t->fr.nchars);
+		frinsert(&t->fr, rp, rp+i, t->fr.nchars, nil, nil);
 	}while(t->fr.lastlinefull == FALSE);
 	fbuffree(rp);
 }
@@ -1480,7 +1480,7 @@ uint
 textbacknl(Text *t, uint p, uint n)
 {
 	uint q, q0, lim, nc, i, k;
-	Point pt;
+	int x;
 
 	nc = t->file->b.nc+t->ncache;
 	/* lay the line out forward from its start, as the frame would */
@@ -1490,9 +1490,9 @@ textbacknl(Text *t, uint p, uint n)
 		while(q0>lim && textreadc(t, q0-1)!='\n')
 			q0--;
 		k = 0;	/* rows from q0 to p */
-		pt = Pt(t->fr.r.min.x, 0);
+		x = t->fr.r.min.x;
 		for(q=q0; q<=p && q<nc; q++)
-			k += frrunestep(&t->fr, &pt, textreadc(t, q));
+			k += frrunestep(&t->fr, &x, textreadc(t, q), nil);
 		if(n <= k)
 			break;
 		if(q0 <= lim)	/* start of file, or too far back */
@@ -1501,9 +1501,9 @@ textbacknl(Text *t, uint p, uint n)
 		p = q0-1;
 	}
 	i = k-n;
-	pt = Pt(t->fr.r.min.x, 0);
+	x = t->fr.r.min.x;
 	for(q=q0; i>0; q++)
-		if(frrunestep(&t->fr, &pt, textreadc(t, q)) && --i==0)
+		if(frrunestep(&t->fr, &x, textreadc(t, q), nil) && --i==0)
 			return q;
 	return q0;
 }
@@ -1536,7 +1536,7 @@ textsetorigin(Text *t, uint org, int exact)
 		n = t->org - org;
 		r = runemalloc(n);
 		bufread(&t->file->b, org, r, n);
-		frinsert(&t->fr, r, r+n, 0);
+		frinsert(&t->fr, r, r+n, 0, nil, nil);
 		free(r);
 	}else
 		frdelete(&t->fr, 0, t->fr.nchars);

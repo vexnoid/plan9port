@@ -551,7 +551,7 @@ horigin(int m, long p0)
 		frdelete(&l->f, 0, a);
 	else if(a<0 && -a<l->f.nchars){
 		r = rload(&t->rasp, p0, l->origin, &n);
-		frinsert(&l->f, r, r+n, 0);
+		frinsert(&l->f, r, r+n, 0, nil, nil);
 	}else
 		frdelete(&l->f, 0, l->f.nchars);
 	l->origin = p0;

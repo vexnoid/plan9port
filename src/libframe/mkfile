@@ -8,6 +8,7 @@ OFILES=\
 	frdraw.$O\
 	frinit.$O\
 	frinsert.$O\
+	frmarkup.$O\
 	frptofchar.$O\
 	frselect.$O\
 	frstr.$O\

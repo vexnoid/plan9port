@@ -1554,7 +1554,7 @@ wsetorigin(Window *w, uint org, int exact)
 		n = w->org - org;
 		r = runemalloc(n);
 		runemove(r, w->r+org, n);
-		frinsert(&w->f, r, r+n, 0);
+		frinsert(&w->f, r, r+n, 0, nil, nil);
 		free(r);
 	}else
 		frdelete(&w->f, 0, w->f.nchars);
@@ -1668,7 +1668,7 @@ winsert(Window *w, Rune *r, int n, uint q0)
 	if(q0 < w->org)
 		w->org += n;
 	else if(q0 <= w->org+w->f.nchars)
-		frinsert(&w->f, r, r+n, q0-w->org);
+		frinsert(&w->f, r, r+n, q0-w->org, nil, nil);
 	return q0;
 }
 
@@ -1701,7 +1701,7 @@ wfill(Window *w)
 					break;
 			}
 		}
-		frinsert(&w->f, rp, rp+i, w->f.nchars);
+		frinsert(&w->f, rp, rp+i, w->f.nchars, nil, nil);
 	}while(w->f.lastlinefull == FALSE);
 	free(rp);
 }

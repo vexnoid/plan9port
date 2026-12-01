@@ -4,6 +4,54 @@
 #include <mouse.h>
 #include <frame.h>
 
+static Image*
+_frbg(Frame *f, Frbox *b, Image *back)
+{
+	/* a box's own background shows only where the frame's would */
+	return (back==f->cols[BACK] && b->bg!=nil)? b->bg : back;
+}
+
+static Image*
+_frfg(Frbox *b, Image *text)
+{
+	return (b->fg!=nil && b->fg->col!=nil)? b->fg->col : text;
+}
+
+static void
+fill(Frame *f, Rectangle r, Image *col)
+{
+	if(rectclip(&r, f->r))
+		draw(f->b, r, col, nil, r.min);
+}
+
+static void
+boxtext(Frame *f, Frbox *b, Point pt, char *s, int nr, Image *text, Image *back, Rectangle r)
+{
+	Font *ft;
+
+	ft = BOXFONT(f, b);
+	pt.y += b->lineasc - ft->ascent - BOXRAISE(f, b);	/* pt is the line's; align baselines */
+	_string(f->b, pt, _frfg(b, text), ZP, ft, s, nil, nr, r, back, ZP, SoverD);
+}
+
+static void
+boxrules(Frame *f, Frbox *b, Point pt, int w)
+{
+	Font *ft;
+	int i, th, y, ry;
+
+	if(b->fg==nil || (b->nrune<0 && b->bc=='\n'))	/* newline runs off the edge */
+		return;
+	th = scalesize(f->display, 1);
+	ft = BOXFONT(f, b);
+	y = pt.y + b->lineasc - ft->ascent - BOXRAISE(f, b);
+	for(i=0; i<FRNRULE; i++)
+		if(b->fg->rule[i] != nil){
+			ry = y + (ft->height-th)*i/(FRUNDER-FROVER);	/* top, middle, bottom */
+			fill(f, Rect(pt.x, ry, pt.x+w, ry+th), b->fg->rule[i]);
+		}
+}
+
 static int
 nbytes(char *s0, int nr)
 {
@@ -43,12 +91,13 @@ frdrawsel(Frame *f, Point pt, ulong p0, ulong p1, int issel)
 Point
 frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 {
-	Frbox *b;
-	int nb, nr, w, x, trim;
+	Frbox *b, *bx;
+	int nb, nr, w, trim;
 	Point qt;
 	uint p;
 	char *ptr;
 	Rectangle r;
+	Image *bcol, *tcol;
 
 	if(p0 > p1)
 		sysfatal("libframe: frdrawsel0 p0=%lud > p1=%lud", p0, p1);
@@ -65,12 +114,13 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 			nr = 1;
 		if(p+nr <= p0)
 			goto Continue;
+		bcol = _frbg(f, b, back);
 		if(p >= p0){
 			qt = pt;
 			pt = b->pt;
 			/* fill in the end of a wrapped line */
 			if(pt.y > qt.y){
-				draw(f->b, Rect(qt.x, qt.y, f->r.max.x, pt.y), back, nil, qt);
+				fill(f, Rect(qt.x, qt.y, f->r.max.x, pt.y), nb>0? _frbg(f, b-1, back) : back);
 				r.min.x = f->r.min.x;
 			}
 		}
@@ -88,13 +138,11 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 		if(b->nrune<0 || nr==b->nrune)
 			w = b->wid;
 		else
-			w = stringnwidth(f->font, ptr, nr);
-		x = pt.x+w;
-		if(x > f->r.max.x)
-			x = f->r.max.x;
-		draw(f->b, Rect(pt.x, pt.y, x, pt.y+f->font->height), back, nil, pt);
+			w = stringnwidth(BOXFONT(f, b), ptr, nr);
+		fill(f, Rect(pt.x, pt.y, pt.x+w, pt.y+b->lineht), bcol);
 		if(b->nrune >= 0)
-			_string(f->b, pt, text, ZP, f->font, ptr, nil, nr, r, back, ZP, SoverD);
+			boxtext(f, b, pt, ptr, nr, text, bcol, r);
+		boxrules(f, b, pt, w);
 		pt.x += w;
 	    Continue:
 		b++;
@@ -102,27 +150,29 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 	}
 	/* fill erased the overhang of the char after p1 */
 	if(p1>p0 && (trim || b<f->box+f->nbox && b->nrune>0)){
-		qt = pt;
-		if(trim)
+		if(trim){
 			ptr += nbytes(ptr, nr);
-		else{
+			bx = b-1;
+			qt = pt;
+		}else{
 			qt = b->pt;
 			ptr = (char*)b->ptr;
+			bx = b;
 		}
 		if(qt.y == pt.y){
 			r.max.x = pt.x;
 			r.min.y = pt.y;
-			r.max.y = pt.y+f->font->height;
-			if(p1>=f->p0 && p1<f->p1)
-				_string(f->b, pt, f->cols[HTEXT], ZP, f->font, ptr, nil, 1, r, nil, ZP, SoverD);
-			else
-				_string(f->b, pt, f->cols[TEXT], ZP, f->font, ptr, nil, 1, r, nil, ZP, SoverD);
+			r.max.y = pt.y+bx->lineht;
+			if(r.max.y > f->r.max.y)
+				r.max.y = f->r.max.y;
+			tcol = p1>=f->p0 && p1<f->p1? f->cols[HTEXT] : f->cols[TEXT];
+			boxtext(f, bx, pt, ptr, 1, tcol, nil, r);
 		}
 	}
 	/* if this is end of last plain text box on wrapped line, fill to end of line */
 	if(p1>p0 &&  b>f->box && b<f->box+f->nbox && b[-1].nrune>0 && !trim){
 		if(b->pt.y > pt.y){
-			draw(f->b, Rect(pt.x, pt.y, f->r.max.x, b->pt.y), back, nil, pt);
+			fill(f, Rect(pt.x, pt.y, f->r.max.x, b->pt.y), _frbg(f, b-1, back));
 			pt = b->pt;
 		}
 	}
@@ -201,20 +251,21 @@ _frfixmargin(Frame *f)
 	rr.min.x = rr.max.x;
 	rr.max.x += f->rmargin;
 	draw(f->b, rr, f->cols[BACK], nil, ZP);
-	h = f->font->height;
-	pt = f->r.min;
-	/* overhang is in cols[TEXT], even beside a selection */
+	/* overhang is in the box's own color, even beside a selection */
 	for(nb=0,b=f->box; nb<f->nbox; nb++,b++){
 		pt = b->pt;
 		if(pt.y >= f->r.max.y)
 			break;
 		if(b->nrune > 0){
+			h = b->lineht;
+			if(pt.y+h > f->r.max.y)
+				h = f->r.max.y-pt.y;
 			if(pt.x < f->r.min.x+f->lmargin)
-				_string(f->b, pt, f->cols[TEXT], ZP, f->font, (char*)b->ptr, nil, 1<<24,
-					Rect(lr.min.x, pt.y, lr.max.x, pt.y+h), nil, ZP, SoverD);
+				boxtext(f, b, pt, (char*)b->ptr, 1<<24, f->cols[TEXT], nil,
+					Rect(lr.min.x, pt.y, lr.max.x, pt.y+h));
 			if(pt.x+b->wid+f->rmargin > f->r.max.x)
-				_string(f->b, pt, f->cols[TEXT], ZP, f->font, (char*)b->ptr, nil, 1<<24,
-					Rect(rr.min.x, pt.y, rr.max.x, pt.y+h), nil, ZP, SoverD);
+				boxtext(f, b, pt, (char*)b->ptr, 1<<24, f->cols[TEXT], nil,
+					Rect(rr.min.x, pt.y, rr.max.x, pt.y+h));
 		}
 	}
 	/* the server flushes only the area a string names, not its overhang */
@@ -228,14 +279,31 @@ static void
 _frtick(Frame *f, Point pt, int ticked)
 {
 	Rectangle r;
+	Frbox *b;
+	int ht;
 
 	if(f->ticked==ticked || f->tick==0 || !ptinrect(pt, f->r))
 		return;
+	if(ticked){	/* as tall as its line; erasing uses what was saved */
+		ht = f->font->height;
+		for(b=f->box; b<f->box+f->nbox; b++)
+			if(b->pt.y == pt.y){
+				ht = b->lineht;
+				break;
+			}
+		if(Dy(f->tick->r) != ht){
+			_frtickalloc(f, ht);
+			if(f->tick == nil)
+				return;
+		}
+	}
 	pt.x -= f->tickscale;	/* looks best just left of where requested */
-	r = Rect(pt.x, pt.y, pt.x+FRTICKW*f->tickscale, pt.y+f->font->height);
+	r = Rect(pt.x, pt.y, pt.x+Dx(f->tick->r), pt.y+Dy(f->tick->r));
 	/* can go into left border but not right */
 	if(r.max.x > f->r.max.x)
 		r.max.x = f->r.max.x;
+	if(r.max.y > f->r.max.y)
+		r.max.y = f->r.max.y;
 	if(ticked){
 		draw(f->tickback, f->tickback->r, f->b, nil, pt);
 		draw(f->b, r, f->tick, nil, ZP);
@@ -255,20 +323,38 @@ frtick(Frame *f, Point pt, int ticked)
 	_frtick(f, pt, ticked);
 }
 
+static void
+setline(Frame *f, int n0, int n1, int asc, int desc)	/* boxes n0 to n1-1 share a line */
+{
+	for(; n0<n1; n0++){
+		f->box[n0].lineasc = asc;
+		f->box[n0].lineht = asc+desc;
+	}
+}
+
 void
 _frlayout(Frame *f)
 {
 	Frbox *b;
+	Font *ft;
 	Point pt;
-	int nb, n;
+	int nb, n, ls, nl, asc, desc, brk, up;
 
 	/* wrap, splitting boxes that don't fit and dropping what the bottom pushes off */
 	pt = f->r.min;
+	ls = nl = brk = 0;
+	asc = f->font->ascent;
+	desc = f->font->height-asc;
 	for(nb=0; nb<f->nbox; nb++){
 		b = &f->box[nb];
-		if(_frcanfit(f, pt, b) == 0){
+		if(brk || _frcanfit(f, pt, b)==0){	/* a new line; the old one has its height */
+			setline(f, ls, nb, asc, desc);
 			pt.x = f->r.min.x;
-			pt.y += f->font->height;
+			pt.y += asc+desc;
+			ls = nb;
+			asc = f->font->ascent;
+			desc = f->font->height-asc;
+			brk = 0;
 		}
 		if(pt.y >= f->r.max.y){
 			f->nchars -= _frstrlen(f, nb);
@@ -276,6 +362,8 @@ _frlayout(Frame *f)
 			break;
 		}
 		b->pt = pt;
+		if(nb == ls)
+			nl++;
 		if(b->nrune > 0){
 			n = _frcanfit(f, pt, b);
 			if(n == 0)
@@ -286,13 +374,23 @@ _frlayout(Frame *f)
 			}
 		}else if(b->bc != '\n')
 			_frnewwid(f, pt, b);
-		if(b->nrune<0 && b->bc=='\n'){
-			pt.x = f->r.min.x;
-			pt.y += f->font->height;
-		}else
+		ft = BOXFONT(f, b);
+		up = BOXRAISE(f, b);
+		if(ft->ascent+up > asc)
+			asc = ft->ascent+up;
+		if(ft->height-ft->ascent-up > desc)
+			desc = ft->height-ft->ascent-up;
+		if(b->nrune<0 && b->bc=='\n')
+			brk = 1;
+		else
 			pt.x += b->wid;
 	}
-	f->nlines = (pt.y-f->r.min.y)/f->font->height+(pt.x>f->r.min.x);
+	setline(f, ls, f->nbox, asc, desc);
+	if(brk){
+		pt.x = f->r.min.x;
+		pt.y += asc+desc;
+	}
+	f->nlines = nl;
 	f->lastlinefull = pt.y >= f->r.max.y;
 }
 
