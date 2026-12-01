@@ -72,6 +72,8 @@ bxscan(Frame *f, Rune *sp, Rune *ep, Frmarkup *fg, Image *bg)
 		}
 		b->fg = fg;
 		b->bg = bg;
+		b->pt.y = -1;	/* not on the screen yet */
+		b->lineht = 0;
 	}
 }
 

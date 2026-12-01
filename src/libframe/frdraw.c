@@ -323,32 +323,42 @@ frtick(Frame *f, Point pt, int ticked)
 	_frtick(f, pt, ticked);
 }
 
-static void
-setline(Frame *f, int n0, int n1, int asc, int desc)	/* boxes n0 to n1-1 share a line */
+static int
+setline(Frame *f, int n0, int n1, int asc, int desc)	/* boxes n0 to n1-1 share a line; 1 if it changed */
 {
+	Frbox *b;
+	int changed;
+
+	changed = 0;
 	for(; n0<n1; n0++){
-		f->box[n0].lineasc = asc;
-		f->box[n0].lineht = asc+desc;
+		b = &f->box[n0];
+		if(b->lineasc!=asc || b->lineht!=asc+desc)
+			changed = 1;
+		b->lineasc = asc;
+		b->lineht = asc+desc;
 	}
+	return changed;
 }
 
-void
-_frlayout(Frame *f)
+int
+_frlayout(Frame *f)	/* returns the y below the last line whose boxes moved */
 {
 	Frbox *b;
 	Font *ft;
 	Point pt;
-	int nb, n, ls, nl, asc, desc, brk, up;
+	int nb, n, ls, nl, asc, desc, brk, moved, ybot, up;
 
 	/* wrap, splitting boxes that don't fit and dropping what the bottom pushes off */
 	pt = f->r.min;
-	ls = nl = brk = 0;
+	ls = nl = brk = moved = ybot = 0;
 	asc = f->font->ascent;
 	desc = f->font->height-asc;
 	for(nb=0; nb<f->nbox; nb++){
 		b = &f->box[nb];
 		if(brk || _frcanfit(f, pt, b)==0){	/* a new line; the old one has its height */
-			setline(f, ls, nb, asc, desc);
+			if(setline(f, ls, nb, asc, desc) || moved)
+				ybot = pt.y+asc+desc;
+			moved = 0;
 			pt.x = f->r.min.x;
 			pt.y += asc+desc;
 			ls = nb;
@@ -359,8 +369,12 @@ _frlayout(Frame *f)
 		if(pt.y >= f->r.max.y){
 			f->nchars -= _frstrlen(f, nb);
 			_frdelbox(f, nb, f->nbox-1);
+			ybot = f->r.max.y;
 			break;
 		}
+		/* a box not on the screen yet has y < 0 */
+		if(b->pt.x!=pt.x || b->pt.y!=pt.y)
+			moved = 1;
 		b->pt = pt;
 		if(nb == ls)
 			nl++;
@@ -370,6 +384,7 @@ _frlayout(Frame *f)
 				break;
 			if(n != b->nrune){
 				_frsplitbox(f, nb, n);
+				f->box[nb+1].pt.y = -1;
 				b = &f->box[nb];
 			}
 		}else if(b->bc != '\n')
@@ -385,22 +400,40 @@ _frlayout(Frame *f)
 		else
 			pt.x += b->wid;
 	}
-	setline(f, ls, f->nbox, asc, desc);
+	/* the last line may have been taller, so what is below it is unknown */
+	if(setline(f, ls, f->nbox, asc, desc) || moved || nl!=f->nlines)
+		ybot = f->r.max.y;
 	if(brk){
 		pt.x = f->r.min.x;
 		pt.y += asc+desc;
 	}
 	f->nlines = nl;
 	f->lastlinefull = pt.y >= f->r.max.y;
+	return ybot;
+}
+
+static void
+repaint(Frame *f, int y0, int y1)	/* clear the lines from y0 to y1 and draw their text */
+{
+	Rectangle r;
+
+	r = f->r;
+	r.min.y = y0;
+	if(y1 < r.max.y)
+		r.max.y = y1;
+	if(r.min.y >= r.max.y)
+		return;
+	draw(f->b, r, f->cols[BACK], nil, ZP);
+	_frrepaint(f, frcharofpt(f, Pt(f->r.min.x, y0)),
+		y1<f->r.max.y? frcharofpt(f, Pt(f->r.min.x, y1)) : f->nchars);
 }
 
 void
 _frreflow(Frame *f, ulong p)
 {
-	Point pt;
-	Rectangle r;
+	int y0, y1, ybot;
 
-	_frlayout(f);
+	ybot = _frlayout(f);
 	_frclean(f);
 	if(f->p0 > f->nchars)
 		f->p0 = f->nchars;
@@ -408,14 +441,15 @@ _frreflow(Frame *f, ulong p)
 		f->p1 = f->nchars;
 	if(f->noredraw)
 		return;
-	/* lines above the one holding the char before p keep their place */
 	if(p > f->nchars)
 		p = f->nchars;
-	pt = frptofchar(f, p>0? p-1 : 0);
-	r = f->r;
-	r.min.y = pt.y;
-	draw(f->b, r, f->cols[BACK], nil, ZP);
-	_frrepaint(f, frcharofpt(f, Pt(f->r.min.x, pt.y)), f->nchars);
+	/* lines above the one holding the char before p keep their place */
+	y0 = frptofchar(f, p>0? p-1 : 0).y;
+	/* the line at p loses text there even if no box on it moves */
+	y1 = fryofline(f, frlineofy(f, frptofchar(f, p).y)+1);
+	if(ybot > y1)
+		y1 = ybot;
+	repaint(f, y0, y1);
 	_frfixmargin(f);
 }
 
