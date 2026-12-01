@@ -67,7 +67,7 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 			goto Continue;
 		if(p >= p0){
 			qt = pt;
-			_frcklinewrap(f, &pt, b);
+			pt = b->pt;
 			/* fill in the end of a wrapped line */
 			if(pt.y > qt.y){
 				draw(f->b, Rect(qt.x, qt.y, f->r.max.x, pt.y), back, nil, qt);
@@ -106,7 +106,7 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 		if(trim)
 			ptr += nbytes(ptr, nr);
 		else{
-			_frcklinewrap(f, &qt, b);
+			qt = b->pt;
 			ptr = (char*)b->ptr;
 		}
 		if(qt.y == pt.y){
@@ -121,10 +121,10 @@ frdrawsel0(Frame *f, Point pt, ulong p0, ulong p1, Image *back, Image *text)
 	}
 	/* if this is end of last plain text box on wrapped line, fill to end of line */
 	if(p1>p0 &&  b>f->box && b<f->box+f->nbox && b[-1].nrune>0 && !trim){
-		qt = pt;
-		_frcklinewrap(f, &pt, b);
-		if(pt.y > qt.y)
-			draw(f->b, Rect(qt.x, qt.y, f->r.max.x, pt.y), back, nil, qt);
+		if(b->pt.y > pt.y){
+			draw(f->b, Rect(pt.x, pt.y, f->r.max.x, b->pt.y), back, nil, pt);
+			pt = b->pt;
+		}
 	}
 	return pt;
 }
@@ -205,7 +205,7 @@ _frfixmargin(Frame *f)
 	pt = f->r.min;
 	/* overhang is in cols[TEXT], even beside a selection */
 	for(nb=0,b=f->box; nb<f->nbox; nb++,b++){
-		_frcklinewrap(f, &pt, b);
+		pt = b->pt;
 		if(pt.y >= f->r.max.y)
 			break;
 		if(b->nrune > 0){
@@ -216,7 +216,6 @@ _frfixmargin(Frame *f)
 				_string(f->b, pt, f->cols[TEXT], ZP, f->font, (char*)b->ptr, nil, 1<<24,
 					Rect(rr.min.x, pt.y, rr.max.x, pt.y+h), nil, ZP, SoverD);
 		}
-		_fradvance(f, &pt, b);
 	}
 	/* the server flushes only the area a string names, not its overhang */
 	draw(f->b, lr, f->b, nil, lr.min);
@@ -256,19 +255,27 @@ frtick(Frame *f, Point pt, int ticked)
 	_frtick(f, pt, ticked);
 }
 
-Point
-_frdraw(Frame *f, Point pt)
+void
+_frlayout(Frame *f)
 {
 	Frbox *b;
+	Point pt;
 	int nb, n;
 
-	for(b=f->box,nb=0; nb<f->nbox; nb++, b++){
-		_frcklinewrap0(f, &pt, b);
-		if(pt.y == f->r.max.y){
+	/* wrap, splitting boxes that don't fit and dropping what the bottom pushes off */
+	pt = f->r.min;
+	for(nb=0; nb<f->nbox; nb++){
+		b = &f->box[nb];
+		if(_frcanfit(f, pt, b) == 0){
+			pt.x = f->r.min.x;
+			pt.y += f->font->height;
+		}
+		if(pt.y >= f->r.max.y){
 			f->nchars -= _frstrlen(f, nb);
 			_frdelbox(f, nb, f->nbox-1);
 			break;
 		}
+		b->pt = pt;
 		if(b->nrune > 0){
 			n = _frcanfit(f, pt, b);
 			if(n == 0)
@@ -277,16 +284,16 @@ _frdraw(Frame *f, Point pt)
 				_frsplitbox(f, nb, n);
 				b = &f->box[nb];
 			}
+		}else if(b->bc != '\n')
+			_frnewwid(f, pt, b);
+		if(b->nrune<0 && b->bc=='\n'){
+			pt.x = f->r.min.x;
+			pt.y += f->font->height;
+		}else
 			pt.x += b->wid;
-		}else{
-			if(b->bc == '\n'){
-				pt.x = f->r.min.x;
-				pt.y+=f->font->height;
-			}else
-				pt.x += _frnewwid(f, pt, b);
-		}
 	}
-	return pt;
+	f->nlines = (pt.y-f->r.min.y)/f->font->height+(pt.x>f->r.min.x);
+	f->lastlinefull = pt.y >= f->r.max.y;
 }
 
 void
@@ -295,15 +302,12 @@ _frreflow(Frame *f, ulong p)
 	Point pt;
 	Rectangle r;
 
-	/* rewrap, dropping what the bottom pushes off, and merge boxes */
-	_frdraw(f, f->r.min);
-	_frclean(f, f->r.min, 0, f->nbox);
+	_frlayout(f);
+	_frclean(f);
 	if(f->p0 > f->nchars)
 		f->p0 = f->nchars;
 	if(f->p1 > f->nchars)
 		f->p1 = f->nchars;
-	pt = frptofchar(f, f->nchars);
-	f->nlines = (pt.y-f->r.min.y)/f->font->height+(pt.x>f->r.min.x);
 	if(f->noredraw)
 		return;
 	/* lines above the one holding the char before p keep their place */

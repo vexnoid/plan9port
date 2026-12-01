@@ -30,43 +30,8 @@ _frcanfit(Frame *f, Point pt, Frbox *b)
 	return 0;
 }
 
-void
-_frcklinewrap(Frame *f, Point *p, Frbox *b)
-{
-	if((b->nrune<0? b->minwid : b->wid) > f->r.max.x-p->x){
-		p->x = f->r.min.x;
-		p->y += f->font->height;
-	}
-}
-
-void
-_frcklinewrap0(Frame *f, Point *p, Frbox *b)
-{
-	if(_frcanfit(f, *p, b) == 0){
-		p->x = f->r.min.x;
-		p->y += f->font->height;
-	}
-}
-
-void
-_fradvance(Frame *f, Point *p, Frbox *b)
-{
-	if(b->nrune<0 && b->bc=='\n'){
-		p->x = f->r.min.x;
-		p->y += f->font->height;
-	}else
-		p->x += b->wid;
-}
-
 int
 _frnewwid(Frame *f, Point pt, Frbox *b)
-{
-	b->wid = _frnewwid0(f, pt, b);
-	return b->wid;
-}
-
-int
-_frnewwid0(Frame *f, Point pt, Frbox *b)
 {
 	int c, x;
 
@@ -80,14 +45,15 @@ _frnewwid0(Frame *f, Point pt, Frbox *b)
 	x -= (x-f->r.min.x)%f->maxtab;
 	if(x-pt.x<b->minwid || x>c)
 		x = pt.x+b->minwid;
-	return x-pt.x;
+	b->wid = x-pt.x;
+	return b->wid;
 }
 
 int
 frrunestep(Frame *f, Point *p, Rune r)
 {
 	Frbox b;
-	int y, wrapped;
+	int wrapped;
 
 	if(r=='\t' || r=='\n'){
 		b.bc = r;
@@ -98,38 +64,32 @@ frrunestep(Frame *f, Point *p, Rune r)
 		b.nrune = 1;
 		b.wid = runestringnwidth(f->font, &r, 1);
 	}
-	y = p->y;
-	_frcklinewrap(f, p, &b);
-	wrapped = p->y > y;
+	wrapped = (b.nrune<0? b.minwid : b.wid) > f->r.max.x-p->x;
+	if(wrapped){
+		p->x = f->r.min.x;
+		p->y += f->font->height;
+	}
 	if(r == '\t')
 		_frnewwid(f, *p, &b);
-	_fradvance(f, p, &b);
+	if(r == '\n'){
+		p->x = f->r.min.x;
+		p->y += f->font->height;
+	}else
+		p->x += b.wid;
 	return wrapped;	/* r moved to the next row */
 }
 
 void
-_frclean(Frame *f, Point pt, int n0, int n1)	/* look for mergeable boxes */
+_frclean(Frame *f)	/* merge boxes that fit together on a line */
 {
 	Frbox *b;
-	int nb, c;
+	int nb;
 
-	c = f->r.max.x;
-	for(nb=n0; nb<n1-1; nb++){
+	for(nb=0; nb<f->nbox-1; nb++){
 		b = &f->box[nb];
-		_frcklinewrap(f, &pt, b);
-		while(b[0].nrune>=0 && nb<n1-1 && b[1].nrune>=0 && pt.x+b[0].wid+b[1].wid<c){
+		while(b[0].nrune>=0 && nb<f->nbox-1 && b[1].nrune>=0 && b[0].pt.x+b[0].wid+b[1].wid<f->r.max.x){
 			_frmergebox(f, nb);
-			n1--;
 			b = &f->box[nb];
 		}
-		_fradvance(f, &pt, &f->box[nb]);
 	}
-	for(; nb<f->nbox; nb++){
-		b = &f->box[nb];
-		_frcklinewrap(f, &pt, b);
-		_fradvance(f, &pt, &f->box[nb]);
-	}
-	f->lastlinefull = 0;
-	if(pt.y >= f->r.max.y)
-		f->lastlinefull = 1;
 }
