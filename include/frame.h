@@ -26,6 +26,7 @@ struct Frbox
 	uchar	*ptr;
 	short	bc;	/* break char */
 	short	minwid;
+	Point	pt;		/* where it is, as of the last _frlayout */
 };
 
 struct Frame
@@ -71,7 +72,7 @@ void	frsetmargins(Frame*, int, int);
 
 uchar	*_frallocstr(Frame*, unsigned);
 void	_frinsure(Frame*, int, unsigned);
-Point	_frdraw(Frame*, Point);
+void	_frlayout(Frame*);
 void	_frgrowbox(Frame*, int);
 void	_frfreebox(Frame*, int, int);
 void	_frmergebox(Frame*, int);
@@ -80,17 +81,12 @@ void	_frsplitbox(Frame*, int, int);
 int	_frfindbox(Frame*, int, ulong, ulong);
 void	_frclosebox(Frame*, int, int);
 int	_frcanfit(Frame*, Point, Frbox*);
-void	_frcklinewrap(Frame*, Point*, Frbox*);
-void	_frcklinewrap0(Frame*, Point*, Frbox*);
-void	_fradvance(Frame*, Point*, Frbox*);
 int	_frnewwid(Frame*, Point, Frbox*);
-int	_frnewwid0(Frame*, Point, Frbox*);
-void	_frclean(Frame*, Point, int, int);
+void	_frclean(Frame*);
 void	_frrepaint(Frame*, ulong, ulong);
 void	_frfixmargin(Frame*);
 void	_frreflow(Frame*, ulong);
 void	_fraddbox(Frame*, int, int);
-Point	_frptofcharptb(Frame*, ulong, Point, int);
 int	_frstrlen(Frame*, int);
 void	frtick(Frame*, Point, int);
 void	frinittick(Frame*);

@@ -5,38 +5,31 @@
 #include <frame.h>
 
 Point
-_frptofcharptb(Frame *f, ulong p, Point pt, int bn)
-{
-	uchar *s;
-	Frbox *b;
-	int w, l;
-	Rune r;
-
-	for(b = &f->box[bn]; bn<f->nbox; bn++,b++){
-		_frcklinewrap(f, &pt, b);
-		if(p < (l=NRUNE(b))){
-			if(b->nrune > 0)
-				for(s=b->ptr; p>0; s+=w, p--){
-					if((r = *s) < Runeself)
-						w = 1;
-					else
-						w = chartorune(&r, (char*)s);
-					pt.x += stringnwidth(f->font, (char*)s, 1);
-					if(r==0 || pt.x>f->r.max.x)
-						drawerror(f->display, "frptofchar");
-				}
-			break;
-		}
-		p -= l;
-		_fradvance(f, &pt, b);
-	}
-	return pt;
-}
-
-Point
 frptofchar(Frame *f, ulong p)
 {
-	return _frptofcharptb(f, p, f->r.min, 0);
+	Frbox *b;
+	Point pt;
+
+	for(b=f->box; b<f->box+f->nbox; b++){
+		if(p < NRUNE(b)){
+			pt = b->pt;
+			if(b->nrune > 0)
+				pt.x += stringnwidth(f->font, (char*)b->ptr, p);
+			return pt;
+		}
+		p -= NRUNE(b);
+	}
+	/* after the last box */
+	if(f->nbox == 0)
+		return f->r.min;
+	b--;
+	pt = b->pt;
+	if(b->nrune<0 && b->bc=='\n'){
+		pt.x = f->r.min.x;
+		pt.y += f->font->height;
+	}else
+		pt.x += b->wid;
+	return pt;
 }
 
 static
@@ -54,49 +47,35 @@ _frgrid(Frame *f, Point p)
 ulong
 frcharofpt(Frame *f, Point pt)
 {
-	Point qt;
-	int w, bn;
+	int w, x;
 	uchar *s;
 	Frbox *b;
 	ulong p;
 	Rune r;
 
 	pt = _frgrid(f, pt);
-	qt = f->r.min;
-	for(b=f->box,bn=0,p=0; bn<f->nbox && qt.y<pt.y; bn++,b++){
-		_frcklinewrap(f, &qt, b);
-		if(qt.y >= pt.y)
-			break;
-		_fradvance(f, &qt, b);
-		p += NRUNE(b);
-	}
-	for(; bn<f->nbox && qt.x<=pt.x; bn++,b++){
-		_frcklinewrap(f, &qt, b);
-		if(qt.y > pt.y)
-			break;
-		if(qt.x+b->wid > pt.x){
-			if(b->nrune < 0)
-				_fradvance(f, &qt, b);
-			else{
-				s = b->ptr;
-				for(;;){
-					if((r = *s) < Runeself)
-						w = 1;
-					else
-						w = chartorune(&r, (char*)s);
-					if(r == 0)
-						drawerror(f->display, "end of string in frcharofpt");
-					qt.x += stringnwidth(f->font, (char*)s, 1);
-					s += w;
-					if(qt.x > pt.x)
-						break;
-					p++;
-				}
+	p = 0;
+	for(b=f->box; b<f->box+f->nbox && b->pt.y<=pt.y; b++){
+		if(b->pt.y==pt.y && b->pt.x+b->wid>pt.x){
+			if(b->nrune <= 0)
+				break;
+			/* the char under pt */
+			x = b->pt.x;
+			for(s=b->ptr; ; p++){
+				if((r = *s) < Runeself)
+					w = 1;
+				else
+					w = chartorune(&r, (char*)s);
+				if(r == 0)
+					drawerror(f->display, "end of string in frcharofpt");
+				x += stringnwidth(f->font, (char*)s, 1);
+				s += w;
+				if(x > pt.x)
+					break;
 			}
-		}else{
-			p += NRUNE(b);
-			_fradvance(f, &qt, b);
+			break;
 		}
+		p += NRUNE(b);
 	}
 	return p;
 }
