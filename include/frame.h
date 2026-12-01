@@ -97,7 +97,7 @@ void	frsetmargins(Frame*, int, int);
 
 uchar	*_frallocstr(Frame*, unsigned);
 void	_frinsure(Frame*, int, unsigned);
-void	_frlayout(Frame*);
+int	_frlayout(Frame*);
 void	_frgrowbox(Frame*, int);
 void	_frfreebox(Frame*, int, int);
 void	_frmergebox(Frame*, int);

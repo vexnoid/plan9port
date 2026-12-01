@@ -65,9 +65,11 @@ markup(Frame *f, ulong p0, ulong p1, Frmarkup *fg, Image *bg, int isfg)
 	/* only the font and baseline change widths or line heights */
 	if(isfg && remeasure(f, n0, n1))
 		relayout = 1;
-	if(relayout)
+	if(relayout){
+		for(n=n0; n<n1; n++)
+			f->box[n].pt.y = -1;	/* repaint with the new style */
 		_frreflow(f, p0);
-	else{
+	}else{
 		/* from the char before, whose cell holds overhang */
 		_frrepaint(f, p0>0? p0-1 : 0, p1);
 		_frclean(f);	/* merge boxes that now match */
