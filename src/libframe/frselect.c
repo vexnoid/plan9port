@@ -101,32 +101,3 @@ frselect(Frame *f, Mousectl *mc)	/* when called, button 1 is down */
 		mp = mc->m.xy;
 	}while(mc->m.buttons == b);
 }
-
-void
-frselectpaint(Frame *f, Point p0, Point p1, Image *col)
-{
-	int n;
-	Point q0, q1;
-
-	q0 = p0;
-	q1 = p1;
-	q0.y += f->font->height;
-	q1.y += f->font->height;
-	n = (p1.y-p0.y)/f->font->height;
-	if(f->b == nil)
-		drawerror(f->display, "frselectpaint b==0");
-	if(p0.y == f->r.max.y)
-		return;
-	if(n == 0)
-		draw(f->b, Rpt(p0, q1), col, nil, ZP);
-	else{
-		if(p0.x >= f->r.max.x)
-			p0.x = f->r.max.x-1;
-		draw(f->b, Rect(p0.x, p0.y, f->r.max.x, q0.y), col, nil, ZP);
-		if(n > 1)
-			draw(f->b, Rect(f->r.min.x, q0.y, f->r.max.x, p1.y),
-				col, nil, ZP);
-		draw(f->b, Rect(f->r.min.x, p1.y, q1.x, q1.y),
-			col, nil, ZP);
-	}
-}
