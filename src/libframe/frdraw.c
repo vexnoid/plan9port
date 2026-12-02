@@ -4,6 +4,14 @@
 #include <mouse.h>
 #include <frame.h>
 
+typedef struct Frdamage Frdamage;
+struct Frdamage		/* what a layout changed on the screen */
+{
+	int	ybot;		/* everything above this y may have changed */
+	int	dy;		/* if not 0, the lines from ytail down only moved by dy */
+	int	ytail;
+};
+
 static Image*
 _frbg(Frame *f, Frbox *b, Image *back)
 {
@@ -340,25 +348,48 @@ setline(Frame *f, int n0, int n1, int asc, int desc)	/* boxes n0 to n1-1 share a
 	return changed;
 }
 
-int
-_frlayout(Frame *f)	/* returns the y below the last line whose boxes moved */
+enum { Unlike = 1<<20 };	/* the dy of a line whose boxes did not all move alike */
+
+static void
+closeline(Frame *f, Frdamage *d, int n0, int n1, int y, int asc, int desc, int dy)
+{
+	int changed;
+
+	if(n0 >= n1)
+		return;
+	changed = setline(f, n0, n1, asc, desc);
+	if(!changed && dy!=0 && dy!=Unlike && (d->dy==0 || d->dy==dy)){
+		/* only moved: part of the lines that can be copied */
+		if(d->dy == 0){
+			d->dy = dy;
+			d->ytail = y;
+		}
+		return;
+	}
+	d->dy = 0;
+	if(changed || dy!=0)
+		d->ybot = y+asc+desc;
+}
+
+static void
+_frlayout(Frame *f, Frdamage *d)
 {
 	Frbox *b;
 	Font *ft;
 	Point pt;
-	int nb, n, ls, nl, asc, desc, brk, moved, ybot, up;
+	int nb, n, ls, nl, asc, desc, brk, dy, dropped, up;
 
 	/* wrap, splitting boxes that don't fit and dropping what the bottom pushes off */
 	pt = f->r.min;
-	ls = nl = brk = moved = ybot = 0;
+	ls = nl = brk = dy = dropped = 0;
+	memset(d, 0, sizeof *d);
 	asc = f->font->ascent;
 	desc = f->font->height-asc;
 	for(nb=0; nb<f->nbox; nb++){
 		b = &f->box[nb];
 		if(brk || _frcanfit(f, pt, b)==0){	/* a new line; the old one has its height */
-			if(setline(f, ls, nb, asc, desc) || moved)
-				ybot = pt.y+asc+desc;
-			moved = 0;
+			closeline(f, d, ls, nb, pt.y, asc, desc, dy);
+			dy = 0;
 			pt.x = f->r.min.x;
 			pt.y += asc+desc;
 			ls = nb;
@@ -369,12 +400,14 @@ _frlayout(Frame *f)	/* returns the y below the last line whose boxes moved */
 		if(pt.y >= f->r.max.y){
 			f->nchars -= _frstrlen(f, nb);
 			_frdelbox(f, nb, f->nbox-1);
-			ybot = f->r.max.y;
+			dropped = 1;
 			break;
 		}
 		/* a box not on the screen yet has y < 0 */
-		if(b->pt.x!=pt.x || b->pt.y!=pt.y)
-			moved = 1;
+		if(b->pt.y<0 || b->pt.x!=pt.x || (nb>ls && dy!=pt.y-b->pt.y))
+			dy = Unlike;
+		else if(nb == ls)
+			dy = pt.y-b->pt.y;
 		b->pt = pt;
 		if(nb == ls)
 			nl++;
@@ -400,16 +433,16 @@ _frlayout(Frame *f)	/* returns the y below the last line whose boxes moved */
 		else
 			pt.x += b->wid;
 	}
+	closeline(f, d, ls, f->nbox, pt.y, asc, desc, dy);
 	/* the last line may have been taller, so what is below it is unknown */
-	if(setline(f, ls, f->nbox, asc, desc) || moved || nl!=f->nlines)
-		ybot = f->r.max.y;
+	if(d->dy==0 && (dropped || nl!=f->nlines || dy!=0))
+		d->ybot = f->r.max.y;
 	if(brk){
 		pt.x = f->r.min.x;
 		pt.y += asc+desc;
 	}
 	f->nlines = nl;
 	f->lastlinefull = pt.y >= f->r.max.y;
-	return ybot;
 }
 
 static void
@@ -431,9 +464,11 @@ repaint(Frame *f, int y0, int y1)	/* clear the lines from y0 to y1 and draw thei
 void
 _frreflow(Frame *f, ulong p)
 {
-	int y0, y1, ybot;
+	Frdamage d;
+	Frbox *b;
+	int y0, y1, yend, ybtail;
 
-	ybot = _frlayout(f);
+	_frlayout(f, &d);
 	_frclean(f);
 	if(f->p0 > f->nchars)
 		f->p0 = f->nchars;
@@ -445,11 +480,31 @@ _frreflow(Frame *f, ulong p)
 		p = f->nchars;
 	/* lines above the one holding the char before p keep their place */
 	y0 = frptofchar(f, p>0? p-1 : 0).y;
-	/* the line at p loses text there even if no box on it moves */
-	y1 = fryofline(f, frlineofy(f, frptofchar(f, p).y)+1);
-	if(ybot > y1)
-		y1 = ybot;
-	repaint(f, y0, y1);
+	if(d.dy != 0){
+		b = &f->box[f->nbox-1];
+		ybtail = b->pt.y+b->lineht;
+		yend = ybtail;
+		if(yend>f->r.max.y || yend-d.dy>f->r.max.y)
+			yend = b->pt.y;	/* a line hangs off the bottom, and past it is not ours to copy */
+		if(y0>d.ytail || (y0==d.ytail && p>0) || yend<=d.ytail){
+			d.dy = 0;	/* the changes reach into them */
+			d.ybot = f->r.max.y;
+		}
+	}
+	if(d.dy != 0){
+		/* the lines below the changes only moved: copy them */
+		draw(f->b, Rect(f->r.min.x, d.ytail, f->r.max.x, yend), f->b, nil, Pt(f->r.min.x, d.ytail-d.dy));
+		repaint(f, y0, d.ytail);
+		/* what the copy left at the bottom, and the line cut off by it */
+		if(d.dy<0 || yend<ybtail)
+			repaint(f, yend, f->r.max.y);
+	}else{
+		/* the line at p loses text there even if no box on it moves */
+		y1 = fryofline(f, frlineofy(f, frptofchar(f, p).y)+1);
+		if(d.ybot > y1)
+			y1 = d.ybot;
+		repaint(f, y0, y1);
+	}
 	_frfixmargin(f);
 }
 

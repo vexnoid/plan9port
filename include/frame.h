@@ -27,6 +27,7 @@ enum{	/* rules across the text, from top to bottom */
 };
 
 #define	FRTICKW	3
+
 struct Frmarkup
 {
 	Font	*font;	/* nil ==> frame's font */
@@ -97,7 +98,6 @@ void	frsetmargins(Frame*, int, int);
 
 uchar	*_frallocstr(Frame*, unsigned);
 void	_frinsure(Frame*, int, unsigned);
-int	_frlayout(Frame*);
 void	_frgrowbox(Frame*, int);
 void	_frfreebox(Frame*, int, int);
 void	_frmergebox(Frame*, int);
