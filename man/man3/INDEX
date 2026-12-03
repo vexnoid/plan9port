@@ -95,7 +95,9 @@ nsmount 9pclient.3
 nsopen 9pclient.3
 Event acme.3
 Win acme.3
+Winstat acme.3
 acme acme.3
+acmefsys acme.3
 eventfmt acme.3
 newwin acme.3
 pipetowin acme.3
@@ -103,6 +105,7 @@ pipewinto acme.3
 sysrun acme.3
 winaddr acme.3
 winclosefiles acme.3
+wincmds acme.3
 winctl acme.3
 windel acme.3
 windeleteall acme.3
@@ -118,6 +121,7 @@ winread acme.3
 winreadaddr acme.3
 winreadevent acme.3
 winseek acme.3
+winstat acme.3
 winwrite acme.3
 winwriteevent acme.3
 Dx addpt.3
@@ -301,7 +305,7 @@ ctime ctime.3
 gmtime ctime.3
 localtime ctime.3
 tm2sec ctime.3
-
+ des.3
 block_cipher des.3
 des des.3
 des3CBCdecrypt des.3
@@ -512,11 +516,17 @@ frgetmouse frame.3
 frinit frame.3
 frinittick frame.3
 frinsert frame.3
+frlineofy frame.3
+frmarkupbg frame.3
+frmarkupfg frame.3
 frptofchar frame.3
+frrunestep frame.3
 frselect frame.3
-frselectpaint frame.3
+frsetmargins frame.3
 frsetrects frame.3
+frtextlines frame.3
 frtick frame.3
+fryofline frame.3
 genrandom genrandom.3
 prng genrandom.3
 get9root get9root.3
@@ -1054,7 +1064,7 @@ regsub regexp.3
 rregexec regexp.3
 rregsub regexp.3
 rfork rfork.3
-
+ rsa.3
 X509dump rsa.3
 X509gen rsa.3
 X509req rsa.3
