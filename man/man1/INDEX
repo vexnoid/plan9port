@@ -76,7 +76,7 @@ graph graph.1
 g grep.1
 grep grep.1
 gview gview.1
-
+ gzip.1
 bunzip2 gzip.1
 bzip2 gzip.1
 gunzip gzip.1
@@ -132,11 +132,6 @@ ndbmkdb ndb.1
 ndbmkhash ndb.1
 ndbmkhosts ndb.1
 ndbquery ndb.1
-Netfiles netfiles.1
-netfileget netfiles.1
-netfileput netfiles.1
-netfiles netfiles.1
-netfilestat netfiles.1
 news news.1
 p p.1
 page page.1
