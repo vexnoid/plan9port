@@ -89,7 +89,6 @@ struct Client
 	int		op;
 	int		displaydpi;
 	int		forcedpi;
-	int		waste;
 	Rectangle	flushrect;
 	Memimage	*screenimage;
 	DScreen*	dscreen;
