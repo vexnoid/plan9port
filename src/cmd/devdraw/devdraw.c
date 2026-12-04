@@ -98,57 +98,20 @@ drawrefresh(Memimage *m, Rectangle r, void *v)
 	}
 }
 
+/*
+ * Only 'v' shows what has been drawn. Showing it sooner puts half
+ * finished drawing on screen, such as text with the tick erased.
+ */
 static void
 addflush(Client *c, Rectangle r)
 {
-	int abb, ar, anbb;
-	Rectangle nbb, fr;
-
 	if(/*sdraw.softscreen==0 ||*/ !rectclip(&r, c->screenimage->r))
 		return;
 
-	if(c->flushrect.min.x >= c->flushrect.max.x){
+	if(c->flushrect.min.x >= c->flushrect.max.x)
 		c->flushrect = r;
-		c->waste = 0;
-		return;
-	}
-	nbb = c->flushrect;
-	combinerect(&nbb, r);
-	ar = Dx(r)*Dy(r);
-	abb = Dx(c->flushrect)*Dy(c->flushrect);
-	anbb = Dx(nbb)*Dy(nbb);
-	/*
-	 * Area of new waste is area of new bb minus area of old bb,
-	 * less the area of the new segment, which we assume is not waste.
-	 * This could be negative, but that's OK.
-	 */
-	c->waste += anbb-abb - ar;
-	if(c->waste < 0)
-		c->waste = 0;
-	/*
-	 * absorb if:
-	 *	total area is small
-	 *	waste is less than half total area
-	 * 	rectangles touch
-	 */
-	if(anbb<=1024 || c->waste*2<anbb || rectXrect(c->flushrect, r)){
-		c->flushrect = nbb;
-		return;
-	}
-	/* emit current state */
-	fr = c->flushrect;
-	c->flushrect = r;
-	c->waste = 0;
-	if(fr.min.x < fr.max.x) {
-		// Unlock drawlk because rpc_flush may want to run on gfx thread,
-		// and gfx thread might be blocked on drawlk trying to install a new screen
-		// during a resize.
-		rpc_gfxdrawunlock();
-		qunlock(&drawlk);
-		c->impl->rpc_flush(c, fr);
-		qlock(&drawlk);
-		rpc_gfxdrawlock();
-	}
+	else
+		combinerect(&c->flushrect, r);
 }
 
 static void
