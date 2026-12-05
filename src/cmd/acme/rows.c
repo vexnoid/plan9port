@@ -19,6 +19,7 @@ enum
 {
 	Tagnl = 0x2424	/* stands for a newline in a dumped tag */
 };
+static char dumphdr[] = "acme dump\n";	/* first line of a dump file */
 
 static Rune Lcolhdr[] = {
 	'N', 'e', 'w', 'c', 'o', 'l', ' ',
@@ -326,6 +327,21 @@ rowclean(Row *row)
 	return clean;
 }
 
+int
+isdump(File *f)
+{
+	Rune r[sizeof dumphdr-1];
+	int i;
+
+	if(f->b.nc < nelem(r))
+		return FALSE;
+	bufread(&f->b, 0, r, nelem(r));
+	for(i=0; i<nelem(r); i++)
+		if(r[i] != dumphdr[i])
+			return FALSE;
+	return TRUE;
+}
+
 static void
 rowdump1(Row *row, Biobuf *b)
 {
@@ -339,6 +355,7 @@ rowdump1(Row *row, Biobuf *b)
 
 	buf = fbufalloc();
 	r = fbufalloc();
+	Bprint(b, "%s", dumphdr);
 	Bprint(b, "%s\n", wdir);
 	Bprint(b, "%s\n", fontnames[0]);
 	Bprint(b, "%s\n", fontnames[1]);
@@ -537,6 +554,9 @@ rowloadfonts(char *file)
 	b = Bopen(file, OREAD);
 	if(b == nil)
 		return;
+	l = Brdline(b, '\n');
+	if(l == nil || strncmp(l, dumphdr, strlen(dumphdr)) != 0)
+		goto Return;
 	/* current directory */
 	l = Brdline(b, '\n');
 	if(l == nil)
@@ -586,8 +606,11 @@ rowload(Row *row, char *file, int initing)
 		warning(nil, "can't open load file %s: %r\n", file);
 		goto Rescue1;
 	}
-	/* current directory */
 	line = 0;
+	l = rdline(b, &line);
+	if(l == nil || strncmp(l, dumphdr, strlen(dumphdr)) != 0)
+		goto Rescue2;
+	/* current directory */
 	l = rdline(b, &line);
 	if(l == nil)
 		goto Rescue2;

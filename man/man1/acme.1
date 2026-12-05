@@ -183,7 +183,10 @@ copies leading white space on the current line to the new line,
 and when a window is
 .BR Put ,
 .I acme
-removes all trailing end-of-line white space before writing the file.
+removes all trailing end-of-line white space before writing the file,
+unless it is a
+.B Dump
+file.
 The option
 .B -a
 causes each window to start in

@@ -352,6 +352,7 @@ int		rowclean(Row*);
 void		rowdump(Row*, char*);
 int		rowload(Row*, char*, int);
 void		rowloadfonts(char*);
+int		isdump(File*);
 
 struct Timer
 {
