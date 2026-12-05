@@ -15,6 +15,11 @@
 
 int loadingdump;
 
+enum
+{
+	Tagnl = 0x2424	/* stands for a newline in a dumped tag */
+};
+
 static Rune Lcolhdr[] = {
 	'N', 'e', 'w', 'c', 'o', 'l', ' ',
 	'K', 'i', 'l', 'l', ' ',
@@ -429,7 +434,7 @@ rowdump1(Row *row, Biobuf *b)
 					n++;
 				Bprint(b, "%.*S", n-start, r+start);
 				if(n<m){
-					Bputc(b, 0xff); /* \n in tag becomes 0xff byte (invalid UTF) */
+					Bputrune(b, Tagnl);
 					n++;
 				}
 			}
@@ -741,10 +746,6 @@ rowload(Row *row, char *file, int initing)
 		if(l == nil)
 			goto Rescue2;
 		l[Blinelen(b)-1] = 0;
-		/* convert 0xff in multiline tag back to \n */
-		for(i = 0; l[i] != 0; i++)
-			if((uchar)l[i] == 0xff)
-				l[i] = '\n';
 		dirty = atoi(l+4*12);
 		w->isscratch = atoi(l+5*12);
 		/* l+6*12 is fromdump from winctlprint */
@@ -752,6 +753,9 @@ rowload(Row *row, char *file, int initing)
 		tq0 = atoi(l+8*12);
 		tq1 = atoi(l+9*12);
 		r = bytetorune(l+10*12, &nr);
+		for(x=0; x<nr; x++)
+			if(r[x] == Tagnl)
+				r[x] = '\n';
 		n = -1;
 		for(x=0; x<nr; x++){
 			if(n < 0 && r[x] == ' ')
